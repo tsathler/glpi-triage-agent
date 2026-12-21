@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 
@@ -20,7 +21,7 @@ class Settings:
         raw_timeout = os.getenv("LLM_TIMEOUT_SECONDS", "45")
         try:
             timeout = float(raw_timeout)
-            if timeout <= 0:
+            if not math.isfinite(timeout) or timeout <= 0:
                 timeout = 45.0
         except ValueError:
             timeout = 45.0

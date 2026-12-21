@@ -383,8 +383,8 @@ def tokenize(value: str) -> set[str]:
     return {tok for tok in tokens if tok not in STOPWORDS}
 
 
-def has_prompt_injection_signal(description: str) -> bool:
-    normalized = normalize_text(description)
+def has_prompt_injection_signal(text: str) -> bool:
+    normalized = normalize_text(text)
     return any(pattern in normalized for pattern in PROMPT_INJECTION_PATTERNS)
 
 

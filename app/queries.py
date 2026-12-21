@@ -51,7 +51,10 @@ def get_latest_triage_for_ticket(session: Session, ticket_id: UUID) -> TriageRun
 
 def build_metrics_summary(session: Session) -> MetricsSummary:
     total_tickets = int(session.scalar(select(func.count(Ticket.id))) or 0)
-    total_triage_runs = int(session.scalar(select(func.count(TriageRun.id))) or 0)
+    run_count_raw, avg_latency_raw = session.execute(
+        select(func.count(TriageRun.id), func.avg(TriageRun.latency_ms))
+    ).one()
+    total_triage_runs = int(run_count_raw or 0)
 
     by_category_rows = session.execute(
         select(TriageRun.category, func.count(TriageRun.id)).group_by(TriageRun.category)
@@ -68,7 +71,7 @@ def build_metrics_summary(session: Session) -> MetricsSummary:
     by_source = {str(k): int(v) for k, v in by_source_rows}
 
     if total_triage_runs > 0:
-        avg_latency = float(session.scalar(select(func.avg(TriageRun.latency_ms))) or 0.0)
+        avg_latency = float(avg_latency_raw or 0.0)
         fallback_count = by_source.get(TriageSource.FALLBACK.value, 0)
         fallback_rate = fallback_count / total_triage_runs
     else:

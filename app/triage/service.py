@@ -472,11 +472,13 @@ class TriageService:
         session.execute(
             update(Ticket)
             .where(Ticket.id == ticket.id, Ticket.status != TicketStatus.CLOSED.value)
-            .values(status=next_status, updated_at=now)
+            .values(
+                status=next_status,
+                latest_category=final_output.category.value,
+                latest_urgency=final_output.urgency.value,
+                updated_at=now,
+            )
         )
-        ticket.latest_category = final_output.category.value
-        ticket.latest_urgency = final_output.urgency.value
-        ticket.updated_at = now
 
         session.commit()
         session.refresh(triage_run)
