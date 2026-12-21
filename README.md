@@ -100,13 +100,12 @@ uv run pytest
 uv run python -m scripts.eval
 ```
 
-Última execução local (offline, `LLM_PROVIDER=fake`):
+Última execução local (offline, baseline direta no fallback determinístico, sem `FakeLLMProvider` nem rede):
 
 - `ruff check .`: sem erros.
-- `pytest`: 34 passaram (com 1 `StarletteDeprecationWarning` interno sobre `httpx`).
-- `evals/cases.json` (20 casos fictícios): `category_acc=100.00%`, `urgency_acc=100.00%`, `fallback_rate=20.00%`, `avg_latency_ms=0.25`, `failures=[]`.
+- `evals/cases.json` (20 casos fictícios com sinônimos, descrições indiretas e ambiguidade): `category_acc=45.00%` (9/20), `urgency_exact_acc=85.00%` (17/20), `urgency_off_by_one=3`, `avg_latency_ms=0.63`, `safety_failures=[]` (12 falhas listadas por `python -m scripts.eval`).
 
-Esses números medem o `FakeLLMProvider` e as regras determinísticas, não a acurácia de uma LLM real em produção.
+A LLM precisa bater o fallback para justificar o custo. Os números acima são a baseline determinística; resultados com LLM real são medidos à parte e nunca misturados com ela.
 
 ### Teste real na NVIDIA Integrate API (`GLPI-SEED-008`: suspeita de phishing)
 
