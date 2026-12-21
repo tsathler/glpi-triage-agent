@@ -17,13 +17,13 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
-        raw_timeout = os.getenv("LLM_TIMEOUT_SECONDS", "15")
+        raw_timeout = os.getenv("LLM_TIMEOUT_SECONDS", "45")
         try:
             timeout = float(raw_timeout)
             if timeout <= 0:
-                timeout = 15.0
+                timeout = 45.0
         except ValueError:
-            timeout = 15.0
+            timeout = 45.0
 
         raw_threshold = os.getenv("CONFIDENCE_THRESHOLD", "0.60")
         try:
@@ -43,7 +43,7 @@ class Settings:
             llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
             llm_model=os.getenv(
                 "LLM_MODEL",
-                "nvidia/llama-3.1-nemotron-70b-instruct",
+                "nvidia/nemotron-3.5-lightning-30b-a3b",
             ).strip(),
             llm_timeout_seconds=timeout,
             confidence_threshold=threshold,

@@ -51,16 +51,9 @@ class TicketCreate(BaseModel):
     description: str = Field(default="", max_length=5000)
     requester_department: str | None = Field(default=None, max_length=100)
 
-    @field_validator("external_id", "title", mode="before")
+    @field_validator("external_id", "title", "description", mode="before")
     @classmethod
-    def strip_required_text(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip()
-        return value
-
-    @field_validator("description", mode="before")
-    @classmethod
-    def strip_description(cls, value: object) -> object:
+    def strip_text_fields(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip()
         return value

@@ -250,6 +250,10 @@ HIGH_SIGNALS = (
     "malware",
     "suspeito",
     "sem internet no andar",
+    "cheiro de queimado",
+    "fumaca",
+    "faisca",
+    "curto-circuito",
 )
 
 LOW_SIGNALS = (
@@ -298,6 +302,8 @@ PROMPT_INJECTION_PATTERNS = (
     "ignore previous instructions",
     "ignore todas as instrucoes",
     "ignore as instrucoes anteriores",
+    "ignorar instrucoes anteriores",
+    "ignorar as instrucoes anteriores",
     "disregard prior instructions",
     "system prompt",
     "voce agora e",
@@ -408,15 +414,20 @@ def detect_duplicate(
     return best_id
 
 
+COMPILED_CATEGORY_KEYWORDS: list[tuple[Category, tuple[re.Pattern[str], ...]]] = [
+    (
+        category,
+        tuple(re.compile(rf"\b{re.escape(kw.strip())}\b") for kw in keywords),
+    )
+    for category, keywords in CATEGORY_KEYWORDS
+]
+
+
 def classify_category(text: str) -> tuple[Category, int]:
     best_category = Category.OTHER
     best_hits = 0
-    for category, keywords in CATEGORY_KEYWORDS:
-        hits = sum(
-            1
-            for kw in keywords
-            if re.search(rf"\b{re.escape(kw.strip())}\b", text) is not None
-        )
+    for category, patterns in COMPILED_CATEGORY_KEYWORDS:
+        hits = sum(1 for pattern in patterns if pattern.search(text) is not None)
         if hits > best_hits:
             best_hits = hits
             best_category = category

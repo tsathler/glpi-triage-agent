@@ -178,7 +178,7 @@ class NemotronLLMProvider(LLMProvider):
         base_url: str,
         api_key: str,
         model: str,
-        timeout_seconds: float = 15.0,
+        timeout_seconds: float = 45.0,
         client: httpx.Client | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
@@ -269,6 +269,9 @@ class NemotronLLMProvider(LLMProvider):
         except (KeyError, IndexError, TypeError) as exc:
             raise ProviderError("invalid_llm_envelope", "Unexpected LLM response shape") from exc
 
+        if not isinstance(content, str):
+            raise ProviderError("invalid_llm_envelope", "LLM message content is not a string")
+
         raw_output = extract_json_object(content)
         usage = payload.get("usage") if isinstance(payload, dict) else None
         input_tokens = usage.get("prompt_tokens") if isinstance(usage, dict) else None
@@ -311,7 +314,6 @@ class TriageService:
         *,
         settings: Settings | None = None,
         provider: LLMProvider | None = None,
-        provider_error: str | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         if provider is not None:
@@ -320,27 +322,51 @@ class TriageService:
         else:
             built_provider, built_error = build_provider(self.settings)
             self.provider = built_provider
-            self.provider_error = provider_error or built_error
+            self.provider_error = built_error
 
-    def _load_candidates(self, session: Session, ticket_id: UUID) -> list[TicketCandidate]:
+    def _load_candidates(
+        self,
+        session: Session,
+        ticket_id: UUID,
+        *,
+        include_description: bool,
+    ) -> list[TicketCandidate]:
+        if include_description:
+            stmt = (
+                select(Ticket.id, Ticket.title, Ticket.description)
+                .where(Ticket.id != ticket_id)
+                .order_by(Ticket.created_at.desc())
+                .limit(50)
+            )
+            rows = session.execute(stmt).all()
+            return [
+                TicketCandidate(id=row.id, title=row.title, description=row.description)
+                for row in rows
+            ]
+
         stmt = (
-            select(Ticket.id, Ticket.title, Ticket.description)
+            select(Ticket.id, Ticket.title)
             .where(Ticket.id != ticket_id)
             .order_by(Ticket.created_at.desc())
             .limit(50)
         )
         rows = session.execute(stmt).all()
         return [
-            TicketCandidate(id=row.id, title=row.title, description=row.description)
+            TicketCandidate(id=row.id, title=row.title, description="")
             for row in rows
         ]
 
     def triage_ticket(self, session: Session, ticket: Ticket) -> TriageRun:
         request_id = str(uuid4())
         started = time.perf_counter()
-        candidates = self._load_candidates(session, ticket.id)
+        needs_descriptions = isinstance(self.provider, FakeLLMProvider) or self.provider is None
+        candidates = self._load_candidates(
+            session,
+            ticket.id,
+            include_description=needs_descriptions,
+        )
         known_ids = {c.id for c in candidates}
-        injection_detected = has_prompt_injection_signal(ticket.description)
+        injection_detected = has_prompt_injection_signal(f"{ticket.title}\n{ticket.description}")
 
         final_output: TriageOutput | None = None
         fake_low_confidence_output: TriageOutput | None = None
@@ -397,6 +423,12 @@ class TriageService:
                 final_output = fake_low_confidence_output
                 fallback_reason = fallback_reason or "low_confidence"
             else:
+                if not needs_descriptions and candidates:
+                    candidates = self._load_candidates(
+                        session,
+                        ticket.id,
+                        include_description=True,
+                    )
                 final_output, fallback_reason = run_deterministic_fallback(
                     ticket_id=ticket.id,
                     title=ticket.title,
