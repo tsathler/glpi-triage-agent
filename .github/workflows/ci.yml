@@ -4,6 +4,14 @@ on:
   push:
     branches: [main, master]
   pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -41,8 +49,11 @@ jobs:
       - name: Lint with ruff
         run: ruff check .
 
-      - name: Run Alembic migrations on PostgreSQL
-        run: alembic upgrade head
+      - name: Run Alembic migrations and seed on PostgreSQL
+        run: |
+          alembic upgrade head
+          python -m scripts.seed
+          python -m scripts.seed
 
       - name: Run pytest (offline)
         run: pytest

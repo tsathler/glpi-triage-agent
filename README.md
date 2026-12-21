@@ -1,5 +1,7 @@
 # glpi-triage-agent
 
+[![CI](https://github.com/tsathler/glpi-triage-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/tsathler/glpi-triage-agent/actions/workflows/ci.yml)
+
 MVP de triagem assistida de chamados de TI inspirado no fluxo do GLPI. Recebe chamados via API REST, sugere categoria, urgência, impacto, possível duplicidade, informações faltantes, próxima ação e rascunho de resposta. Quem fecha, atribui ou responde continua sendo uma pessoa.
 
 A especificação está em [`docs/SPEC.md`](docs/SPEC.md).
@@ -98,7 +100,7 @@ uv run pytest
 Última execução local (offline, `LLM_PROVIDER=fake`):
 
 - `ruff check .`: sem erros.
-- `pytest`: 25 passaram (com 1 `StarletteDeprecationWarning` interno sobre `httpx`).
+- `pytest`: 27 passaram (com 1 `StarletteDeprecationWarning` interno sobre `httpx`).
 - `evals/cases.json` (20 casos fictícios): `category_acc=100.00%`, `urgency_acc=100.00%`, `fallback_rate=20.00%`, `avg_latency_ms=0.85`, `failures=[]`.
 
 Esses números medem o `FakeLLMProvider` e as regras determinísticas, não a acurácia de uma LLM real em produção.
