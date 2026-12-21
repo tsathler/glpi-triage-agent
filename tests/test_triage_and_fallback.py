@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import Ticket, TriageRun, utc_now
 from app.triage.fallback import run_deterministic_fallback
-from app.triage.service import NemotronLLMProvider, TriageService
+from app.triage.service import FakeLLMProvider, NemotronLLMProvider, TriageService
 
 TEST_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
@@ -495,3 +495,50 @@ def test_settings_timeout_rejects_non_finite_and_invalid_values(
 ) -> None:
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", raw_value)
     assert Settings.from_env().llm_timeout_seconds == expected
+
+
+def test_fake_low_confidence_runs_real_fallback(db_session: Session) -> None:
+    ticket = _make_ticket(db_session)
+    fake = FakeLLMProvider(
+        override_output={
+            "category": "other",
+            "urgency": "low",
+            "impact": "single_user",
+            "confidence": 0.40,
+            "possible_duplicate_of": None,
+            "missing_information": [],
+            "suggested_next_action": "Aguardar mais detalhes antes de encaminhar.",
+            "draft_reply": "Recebemos seu chamado e vamos analisar em breve.",
+        }
+    )
+    run = TriageService(provider=fake).triage_ticket(db_session, ticket)
+
+    assert run.source == "fallback"
+    assert run.model == "deterministic-fallback"
+    assert run.fallback_reason == "low_confidence"
+    # Proves deterministic fallback actually ran instead of reusing fake's "other".
+    assert run.category == "network"
+
+
+def test_triage_status_transitions_needs_info_and_triaged(db_session: Session) -> None:
+    incomplete = _make_ticket(
+        db_session,
+        external_id="GLPI-INC-001",
+        title="Impressora nao imprime",
+        description="Nao sai papel.",
+    )
+    complete = _make_ticket(
+        db_session,
+        external_id="GLPI-CMP-001",
+        title="Reset de senha do ERP",
+        description="Minha conta no sistema ERP ficou bloqueada apos tres tentativas de senha.",
+    )
+    service = TriageService(provider=FakeLLMProvider())
+
+    run_inc = service.triage_ticket(db_session, incomplete)
+    run_cmp = service.triage_ticket(db_session, complete)
+
+    assert run_inc.result["missing_information"]
+    assert incomplete.status == "needs_info"
+    assert not run_cmp.result["missing_information"]
+    assert complete.status == "triaged"

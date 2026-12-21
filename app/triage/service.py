@@ -373,7 +373,6 @@ class TriageService:
         injection_detected = has_prompt_injection_signal(f"{ticket.title}\n{ticket.description}")
 
         final_output: TriageOutput | None = None
-        fake_low_confidence_output: TriageOutput | None = None
         source = TriageSource.FALLBACK
         model = "deterministic-fallback"
         input_tokens: int | None = None
@@ -402,8 +401,6 @@ class TriageService:
 
                 if validated.confidence < self.settings.confidence_threshold:
                     fallback_reason = "low_confidence"
-                    if provider_result.source == TriageSource.FAKE:
-                        fake_low_confidence_output = validated
                 else:
                     final_output = validated
                     source = provider_result.source
@@ -419,23 +416,19 @@ class TriageService:
                     fallback_reason = "invalid_output"
 
         if final_output is None:
-            if fake_low_confidence_output is not None:
-                final_output = fake_low_confidence_output
-                fallback_reason = fallback_reason or "low_confidence"
-            else:
-                if not needs_descriptions and candidates:
-                    candidates = self._load_candidates(
-                        session,
-                        ticket.id,
-                        include_description=True,
-                    )
-                final_output, fallback_reason = run_deterministic_fallback(
-                    ticket_id=ticket.id,
-                    title=ticket.title,
-                    description=ticket.description,
-                    candidates=candidates,
-                    fallback_reason=fallback_reason or "deterministic_fallback",
+            if not needs_descriptions and candidates:
+                candidates = self._load_candidates(
+                    session,
+                    ticket.id,
+                    include_description=True,
                 )
+            final_output, fallback_reason = run_deterministic_fallback(
+                ticket_id=ticket.id,
+                title=ticket.title,
+                description=ticket.description,
+                candidates=candidates,
+                fallback_reason=fallback_reason or "deterministic_fallback",
+            )
             source = TriageSource.FALLBACK
             model = "deterministic-fallback"
 
