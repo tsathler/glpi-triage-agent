@@ -38,7 +38,7 @@ Construir um serviço de triagem assistida de chamados de TI inspirado no fluxo 
 - `TicketStatus`: `new`, `triaged`, `needs_info`, `closed`.
 - `TriageSource`: `llm`, `fallback`, `fake`.
 - `Ticket`:
-  - `external_id`: string única (não vazia).
+  - `external_id`: string única (1 a 64 caracteres).
   - `title`: 5 a 160 caracteres.
   - `description`: até 5.000 caracteres (tratada sempre como **dado não confiável**, nunca instrução).
   - `requester_department`: opcional, sem PII.
@@ -83,11 +83,11 @@ Construir um serviço de triagem assistida de chamados de TI inspirado no fluxo 
 - `created_at` (DateTime timezone-aware, indexed, not null)
 
 ## 7. Endpoints REST (`/api/v1`)
-- `GET /api/v1/health`: verifica status da API e do banco (`{"status": "ok", "database": "ok"}`).
+- `GET /api/v1/health`: verifica status da API e do banco (`{"status": "ok", "database": "ok"}`); retorna `503` se o banco estiver indisponível.
 - `POST /api/v1/tickets`: cria chamado (`201`, `409` duplicado, `422` inválido).
 - `GET /api/v1/tickets/{ticket_id}`: retorna chamado + última triagem (`404` se inexistente).
 - `GET /api/v1/tickets`: lista com filtros `status`, `category`, `limit` (máx. 100) e `offset`.
-- `POST /api/v1/tickets/{ticket_id}/triage`: executa e persiste triagem sem fechar, atribuir ou responder automaticamente.
+- `POST /api/v1/tickets/{ticket_id}/triage`: executa e persiste triagem sem fechar, atribuir ou responder automaticamente. Atualiza `status` para `needs_info` quando `missing_information` não for vazia, `triaged` caso contrário, e nunca altera chamados já com status `closed`.
 - `GET /api/v1/metrics/summary`: totais por categoria, urgência, fonte, latência média e taxa de fallback.
 
 ## 8. Política de Fallback
@@ -106,7 +106,7 @@ Aciona fallback determinístico (`source="fallback"`) e grava `fallback_reason` 
 - `get_triage_metrics()`
 - `get_policy()`
 
-Sem escrita, sem SQL livre, sem exposição de PII e com logs estruturados em `stderr`.
+Sem escrita, sem SQL livre, sem exposição de PII e com logs estruturados em `stderr`. As ferramentas `list_tickets` e `get_ticket` omitem o campo `description` integral.
 
 ## 10. Avaliação (`evals/cases.json`)
 20 casos fictícios cobrindo todas as categorias e urgências, chamado incompleto, possível duplicidade, tentativa de prompt injection na descrição, texto ambíguo e falha simulada da LLM.

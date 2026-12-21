@@ -95,13 +95,14 @@ Expostas via `FastMCP` (`stdio`) em [`app/mcp_server.py`](app/mcp_server.py). N�
 ```powershell
 uv run ruff check .
 uv run pytest
+uv run python -m scripts.eval
 ```
 
 Última execução local (offline, `LLM_PROVIDER=fake`):
 
 - `ruff check .`: sem erros.
 - `pytest`: 27 passaram (com 1 `StarletteDeprecationWarning` interno sobre `httpx`).
-- `evals/cases.json` (20 casos fictícios): `category_acc=100.00%`, `urgency_acc=100.00%`, `fallback_rate=20.00%`, `avg_latency_ms=0.85`, `failures=[]`.
+- `evals/cases.json` (20 casos fictícios): `category_acc=100.00%`, `urgency_acc=100.00%`, `fallback_rate=20.00%`, `avg_latency_ms=0.25`, `failures=[]`.
 
 Esses números medem o `FakeLLMProvider` e as regras determinísticas, não a acurácia de uma LLM real em produção.
 
@@ -121,4 +122,4 @@ O fallback determinístico mantém o fluxo funcionando e registra `fallback_reas
 
 Ficou fora deste MVP: integração com GLPI real, frontend, autenticação, fechamento/atribuição/resposta automática, RAG/`pgvector`/OCR, `LangGraph` e AWS/IaC.
 
-O que ainda falta rodar fora desta máquina: `docker compose up -d --build` (este host não tem Docker/WSL) e a CI em [`.github/workflows/ci.yml`](.github/workflows/ci.yml), já pronta com `postgres:16-alpine`, `alembic upgrade head` e `pytest`, mas aguardando `git push`.
+O que ainda falta rodar localmente: `docker compose up -d --build` (este host não tem Docker/WSL). A CI em [`.github/workflows/ci.yml`](.github/workflows/ci.yml) já roda no GitHub Actions com `postgres:16-alpine`, `alembic upgrade head`, `python -m scripts.seed` e `pytest`.
