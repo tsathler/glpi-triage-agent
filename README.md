@@ -6,6 +6,8 @@ MVP de triagem assistida de chamados de TI inspirado no fluxo do GLPI. Recebe ch
 
 A especificação está em [`docs/SPEC.md`](docs/SPEC.md).
 
+![Demo do glpi-triage-agent](docs/demo.gif)
+
 ## Arquitetura e fluxo
 
 ```text
