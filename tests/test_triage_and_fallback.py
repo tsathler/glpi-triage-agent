@@ -296,7 +296,37 @@ def test_nemotron_failure_branches_fall_back(
     assert run.fallback_reason == expected_reason
 
 
-def test_duplicate_older_than_50_tickets_is_still_accepted(db_session: Session) -> None:
+def test_nemotron_duplicate_in_sent_candidates_accepted(db_session: Session) -> None:
+    candidate = _make_ticket(db_session, external_id="GLPI-CAND-001", title="Queda de Wi-Fi")
+    current = _make_ticket(db_session)
+    llm_json = {
+        "category": "network",
+        "urgency": "high",
+        "impact": "department",
+        "confidence": 0.90,
+        "possible_duplicate_of": str(candidate.id),
+        "missing_information": [],
+        "suggested_next_action": "Verificar se o incidente e duplicado do recente.",
+        "draft_reply": "Estamos verificando a rede do terceiro andar e retornaremos em breve.",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "model": TEST_MODEL,
+                "choices": [{"message": {"content": json.dumps(llm_json)}}],
+            },
+        )
+
+    service = _make_nemotron_service(handler)
+    run = service.triage_ticket(db_session, current)
+
+    assert run.source == "llm"
+    assert run.result["possible_duplicate_of"] == str(candidate.id)
+
+
+def test_nemotron_duplicate_outside_sent_candidates_falls_back(db_session: Session) -> None:
     old_time = datetime.now(UTC) - timedelta(days=10)
     older_ticket = Ticket(
         external_id="GLPI-OLD-001",
@@ -307,8 +337,8 @@ def test_duplicate_older_than_50_tickets_is_still_accepted(db_session: Session) 
         updated_at=old_time,
     )
     db_session.add(older_ticket)
-    for i in range(52):
-        ts = datetime.now(UTC) - timedelta(minutes=60 - i)
+    for i in range(12):
+        ts = datetime.now(UTC) - timedelta(minutes=20 - i)
         db_session.add(
             Ticket(
                 external_id=f"GLPI-FILL-{i:03d}",
@@ -346,8 +376,37 @@ def test_duplicate_older_than_50_tickets_is_still_accepted(db_session: Session) 
     service = _make_nemotron_service(handler)
     run = service.triage_ticket(db_session, current)
 
-    assert run.source == "llm"
-    assert run.result["possible_duplicate_of"] == str(older_ticket.id)
+    assert run.source == "fallback"
+    assert run.fallback_reason == "invalid_duplicate_reference"
+
+
+def test_nemotron_nonexistent_duplicate_falls_back(db_session: Session) -> None:
+    current = _make_ticket(db_session)
+    llm_json = {
+        "category": "network",
+        "urgency": "high",
+        "impact": "department",
+        "confidence": 0.90,
+        "possible_duplicate_of": str(uuid4()),
+        "missing_information": [],
+        "suggested_next_action": "Verificar se o incidente e duplicado.",
+        "draft_reply": "Estamos verificando a rede do terceiro andar e retornaremos em breve.",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "model": TEST_MODEL,
+                "choices": [{"message": {"content": json.dumps(llm_json)}}],
+            },
+        )
+
+    service = _make_nemotron_service(handler)
+    run = service.triage_ticket(db_session, current)
+
+    assert run.source == "fallback"
+    assert run.fallback_reason == "invalid_duplicate_reference"
 
 
 def test_triage_does_not_reopen_concurrently_closed_ticket(db_session: Session) -> None:

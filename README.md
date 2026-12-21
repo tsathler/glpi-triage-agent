@@ -119,7 +119,7 @@ Na prática, esse teste mostrou bem por que o timeout é configurável e por que
 
 ## Decisões técnicas e limitações
 
-O fallback determinístico mantém o fluxo funcionando e registra `fallback_reason` quando a LLM não está configurada, falha, expira ou devolve saída inválida/confiança baixa. Já o MCP fica restrito a leitura para evitar alteração indevida, SQL arbitrário e vazamento da descrição completa.
+O fallback determinístico mantém o fluxo funcionando e registra `fallback_reason` quando a LLM não está configurada, falha, expira ou devolve saída inválida/confiança baixa. Duplicidade é retrieval + validação: a LLM só pode escolher entre os candidatos reais efetivamente enviados (`MAX_LLM_CANDIDATES = 10`); qualquer outro UUID aciona o fallback com `invalid_duplicate_reference`. Já o MCP fica restrito a leitura para evitar alteração indevida, SQL arbitrário e vazamento da descrição completa.
 
 Ficou fora deste MVP: integração com GLPI real, frontend, autenticação, fechamento/atribuição/resposta automática, RAG/`pgvector`/OCR, `LangGraph` e AWS/IaC.
 

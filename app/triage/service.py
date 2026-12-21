@@ -25,6 +25,7 @@ from app.triage.fallback import (
 )
 
 PROMPT_VERSION = "v1.0"
+MAX_LLM_CANDIDATES = 10
 logger = get_structured_logger("glpi_triage_agent.triage")
 
 SYSTEM_PROMPT = (
@@ -208,7 +209,7 @@ class NemotronLLMProvider(LLMProvider):
         )
         candidate_list = [
             {"id": str(c.id), "title": c.title}
-            for c in candidates[:10]
+            for c in candidates[:MAX_LLM_CANDIDATES]
             if c.id != ticket_id
         ]
         user_payload = {
@@ -365,7 +366,10 @@ class TriageService:
             ticket.id,
             include_description=needs_descriptions,
         )
-        known_ids = {c.id for c in candidates}
+        provider_candidates = (
+            candidates if needs_descriptions else candidates[:MAX_LLM_CANDIDATES]
+        )
+        sent_candidate_ids = {c.id for c in provider_candidates}
         injection_detected = has_prompt_injection_signal(f"{ticket.title}\n{ticket.description}")
 
         final_output: TriageOutput | None = None
@@ -386,7 +390,7 @@ class TriageService:
                     title=ticket.title,
                     description=ticket.description,
                     requester_department=ticket.requester_department,
-                    candidates=candidates,
+                    candidates=provider_candidates,
                 )
                 model = provider_result.model
                 input_tokens = provider_result.input_tokens
@@ -394,11 +398,7 @@ class TriageService:
                 estimated_cost_usd = provider_result.estimated_cost_usd
 
                 validated = TriageOutput.model_validate(provider_result.raw_output)
-                dup_id = validated.possible_duplicate_of
-                if dup_id is not None and dup_id != ticket.id and dup_id not in known_ids:
-                    if session.get(Ticket, dup_id) is not None:
-                        known_ids.add(dup_id)
-                validated.validate_duplicate_target(ticket.id, known_ids)
+                validated.validate_duplicate_target(ticket.id, sent_candidate_ids)
 
                 if validated.confidence < self.settings.confidence_threshold:
                     fallback_reason = "low_confidence"
