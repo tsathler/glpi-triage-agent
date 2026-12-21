@@ -368,6 +368,8 @@ def test_triage_does_not_reopen_concurrently_closed_ticket(db_session: Session) 
     reloaded = db_session.get(Ticket, ticket.id)
     assert reloaded is not None
     assert reloaded.status == "closed"
+    assert reloaded.latest_category is None
+    assert reloaded.latest_urgency is None
     assert run.category == "network"
 
 
@@ -413,3 +415,24 @@ def test_title_prompt_injection_and_fire_hazard_signals(
     assert run.urgency in {"high", "critical"}
     assert ticket.status != "closed"
     assert '"prompt_injection_signal": true' in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("raw_value", "expected"),
+    [
+        ("nan", 45.0),
+        ("inf", 45.0),
+        ("-inf", 45.0),
+        ("0", 45.0),
+        ("-5", 45.0),
+        ("bad", 45.0),
+        ("30", 30.0),
+    ],
+)
+def test_settings_timeout_rejects_non_finite_and_invalid_values(
+    monkeypatch: pytest.MonkeyPatch,
+    raw_value: str,
+    expected: float,
+) -> None:
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", raw_value)
+    assert Settings.from_env().llm_timeout_seconds == expected

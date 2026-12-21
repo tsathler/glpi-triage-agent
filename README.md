@@ -103,7 +103,7 @@ uv run python -m scripts.eval
 Última execução local (offline, `LLM_PROVIDER=fake`):
 
 - `ruff check .`: sem erros.
-- `pytest`: 27 passaram (com 1 `StarletteDeprecationWarning` interno sobre `httpx`).
+- `pytest`: 34 passaram (com 1 `StarletteDeprecationWarning` interno sobre `httpx`).
 - `evals/cases.json` (20 casos fictícios): `category_acc=100.00%`, `urgency_acc=100.00%`, `fallback_rate=20.00%`, `avg_latency_ms=0.25`, `failures=[]`.
 
 Esses números medem o `FakeLLMProvider` e as regras determinísticas, não a acurácia de uma LLM real em produção.
