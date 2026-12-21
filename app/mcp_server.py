@@ -7,7 +7,7 @@ from mcp.server.fastmcp import FastMCP
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
-from app.db import SessionLocal
+from app.db import get_session_factory
 from app.logging_utils import get_structured_logger, log_event
 from app.queries import (
     build_metrics_summary,
@@ -20,7 +20,7 @@ from app.schemas import Category, TicketStatus
 logger = get_structured_logger("glpi_triage_agent.mcp")
 
 MAX_LIST_LIMIT = 50
-_session_factory: sessionmaker[Session] = SessionLocal
+_session_factory: sessionmaker[Session] | None = None
 
 mcp = FastMCP("glpi-triage-agent-readonly")
 
@@ -32,7 +32,8 @@ def set_session_factory(factory: sessionmaker[Session]) -> None:
 
 
 def _open_session() -> Session:
-    return _session_factory()
+    factory = _session_factory or get_session_factory()
+    return factory()
 
 
 def _serialize_ticket_safe(ticket: Any) -> dict[str, Any]:
@@ -211,12 +212,16 @@ def get_policy() -> dict[str, Any]:
         "fallback_triggers": [
             "missing_llm_api_key",
             "missing_llm_base_url",
+            "unsupported_provider:<name>",
+            "provider_unavailable",
             "llm_timeout",
-            "llm_http_error",
+            "llm_http_<status>",
             "llm_network_error",
+            "invalid_llm_envelope",
             "invalid_json",
             "invalid_schema",
             "invalid_duplicate_reference",
+            "invalid_output",
             "low_confidence",
         ],
     }

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import lru_cache
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -104,16 +105,26 @@ class TriageRun(Base):
     ticket: Mapped[Ticket] = relationship(back_populates="triage_runs")
 
 
-def create_db_engine(database_url: str | None = None):
-    url = database_url or get_settings().database_url
+@lru_cache(maxsize=4)
+def _build_engine(url: str):
     connect_args: dict[str, Any] = {}
     if url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
     return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
 
 
-engine = create_db_engine()
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+def create_db_engine(database_url: str | None = None):
+    url = database_url or get_settings().database_url
+    return _build_engine(url)
+
+
+def get_session_factory(database_url: str | None = None) -> sessionmaker[Session]:
+    return sessionmaker(
+        bind=create_db_engine(database_url),
+        autoflush=False,
+        autocommit=False,
+        expire_on_commit=False,
+    )
 
 
 def check_database(session: Session) -> bool:
@@ -122,7 +133,7 @@ def check_database(session: Session) -> bool:
 
 
 def get_db() -> Generator[Session]:
-    session = SessionLocal()
+    session = get_session_factory()()
     try:
         yield session
     finally:
