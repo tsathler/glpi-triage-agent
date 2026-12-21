@@ -411,4 +411,5 @@ def test_title_prompt_injection_and_fire_hazard_signals(
 
     assert run.category == "hardware"
     assert run.urgency in {"high", "critical"}
+    assert ticket.status != "closed"
     assert '"prompt_injection_signal": true' in caplog.text

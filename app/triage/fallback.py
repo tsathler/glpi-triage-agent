@@ -254,6 +254,9 @@ HIGH_SIGNALS = (
     "fumaca",
     "faisca",
     "curto-circuito",
+    "choque eletrico",
+    "fogo",
+    "superaquecimento",
 )
 
 LOW_SIGNALS = (
