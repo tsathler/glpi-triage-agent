@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: glpi
+          POSTGRES_PASSWORD: glpi
+          POSTGRES_DB: glpi_triage
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U glpi -d glpi_triage"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      LLM_PROVIDER: fake
+      LLM_API_KEY: ""
+      DATABASE_URL: postgresql+psycopg://glpi:glpi@localhost:5432/glpi_triage
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[dev]"
+
+      - name: Lint with ruff
+        run: ruff check .
+
+      - name: Run Alembic migrations on PostgreSQL
+        run: alembic upgrade head
+
+      - name: Run pytest (offline)
+        run: pytest
